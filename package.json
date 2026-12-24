@@ -1,20 +1,25 @@
 {
   "name": "sentinel-ops",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "workspaces": [
     "packages/shared",
+    "packages/sdk",
     "apps/api",
+    "apps/cli",
     "apps/web"
   ],
   "scripts": {
     "build:shared": "npm --workspace=packages/shared run build",
+    "build:sdk": "npm --workspace=packages/sdk run build",
     "build:api": "npm --workspace=apps/api run build",
+    "build:cli": "npm --workspace=apps/cli run build",
     "build:web": "npm --workspace=apps/web run build",
-    "build": "npm run build:shared && npm run build:api && npm run build:web",
-    "typecheck": "npm run build:shared && npm --workspace=apps/api run typecheck && npm --workspace=apps/web run typecheck",
+    "build": "npm run build:shared && npm run build:sdk && npm run build:api && npm run build:cli && npm run build:web",
+    "typecheck": "npm run build:shared && npm run build:sdk && npm --workspace=apps/api run typecheck && npm --workspace=apps/cli run typecheck && npm --workspace=apps/web run typecheck",
     "test": "vitest run",
+    "bench": "npm run build:shared && npm run build:api && node scripts/bench.mjs",
     "start": "node apps/api/dist/server.js"
   },
   "devDependencies": {
