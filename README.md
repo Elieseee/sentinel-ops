@@ -10,6 +10,8 @@
 
 **[Open Interactive Live Demo](https://elieseee.github.io/sentinel-ops/)**
 
+![SentinelOps live observability dashboard](docs/screenshots/sentinel-ops-dashboard.png)
+
 ---
 
 ## Architecture
