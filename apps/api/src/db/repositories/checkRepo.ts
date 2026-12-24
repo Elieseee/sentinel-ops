@@ -102,7 +102,7 @@ export class CheckRepo {
 
   listByMonitor(monitorId: string, limit = 30): CheckRecord[] {
     const rows = this.db
-      .prepare("SELECT * FROM checks WHERE monitor_id = ? ORDER BY checked_at DESC LIMIT ?")
+      .prepare("SELECT * FROM checks WHERE monitor_id = ? ORDER BY checked_at DESC, rowid DESC LIMIT ?")
       .all(monitorId, limit) as unknown as CheckRow[];
     return rows.map(mapCheck);
   }
@@ -115,7 +115,7 @@ export class CheckRepo {
     const rows = this.db
       .prepare(
         `SELECT * FROM (
-           SELECT *, ROW_NUMBER() OVER (PARTITION BY monitor_id ORDER BY checked_at DESC) AS rn
+           SELECT *, ROW_NUMBER() OVER (PARTITION BY monitor_id ORDER BY checked_at DESC, rowid DESC) AS rn
            FROM checks
            WHERE monitor_id IN (${placeholders})
          ) WHERE rn <= ?
@@ -132,7 +132,7 @@ export class CheckRepo {
   listSince(monitorId: string, isoStart: string, limit = 5000): CheckRecord[] {
     const rows = this.db
       .prepare(
-        "SELECT * FROM checks WHERE monitor_id = ? AND checked_at >= ? ORDER BY checked_at DESC LIMIT ?",
+        "SELECT * FROM checks WHERE monitor_id = ? AND checked_at >= ? ORDER BY checked_at DESC, rowid DESC LIMIT ?",
       )
       .all(monitorId, isoStart, limit) as unknown as CheckRow[];
     return rows.map(mapCheck);
