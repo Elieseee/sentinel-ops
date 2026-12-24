@@ -144,7 +144,7 @@ export function SecurityAuditView({ apiKeys, auditLogs, onCreateKey, onRevokeKey
                   <td className="mono-dim">{new Date(log.createdAt).toLocaleTimeString()}</td>
                   <td>{log.actor}</td>
                   <td className="mono">{log.action}</td>
-                  <td className="mono-dim">{log.resource}{log.resourceId ? ` (${log.resourceId.slice(0, 12)})` : ""}</td>
+                  <td className="mono-dim">{log.resource}{log.resourceId ? ` (${log.resourceId.length > 20 ? `${log.resourceId.slice(0, 16)}…` : log.resourceId})` : ""}</td>
                 </tr>
               ))}
             </tbody>

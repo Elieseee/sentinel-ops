@@ -49,10 +49,14 @@ export function generatePostMortem(
     `${incident.monitorName} experienced a ${incident.severity.toUpperCase()} ${statusLabel} incident ` +
     `lasting ${durationMinutes} minute(s) across ${checks.filter((c) => !c.ok).length} failed probe(s).`;
 
-  const timeline: PostMortemReport["timeline"] = [
-    { timestamp: incident.startedAt, event: `Incident opened: ${incident.error}`, actor: "sentinel-prober" },
-    ...events.map((e) => ({ timestamp: e.createdAt, event: `${e.kind}: ${e.message}`, actor: e.actor })),
-  ];
+  const timeline: PostMortemReport["timeline"] = events.map((e) => ({
+    timestamp: e.createdAt,
+    event: `${e.kind}: ${e.message}`,
+    actor: e.actor,
+  }));
+  if (!events.some((e) => e.kind === "opened")) {
+    timeline.push({ timestamp: incident.startedAt, event: `Incident opened: ${incident.error}`, actor: "sentinel-prober" });
+  }
   if (incident.resolvedAt && !events.some((e) => e.kind === "resolved")) {
     timeline.push({ timestamp: incident.resolvedAt, event: "Service recovered and incident resolved.", actor: "sentinel-prober" });
   }

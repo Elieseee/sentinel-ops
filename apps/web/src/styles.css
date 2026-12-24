@@ -230,6 +230,8 @@ label {
 }
 .data-table tr:last-child td { border-bottom: none; }
 .num { font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 12px; }
+.nowrap { white-space: nowrap; }
+.row-actions.nowrap { flex-wrap: nowrap; }
 
 .mono { font-family: var(--mono); font-size: 12px; }
 .mono-dim { font-family: var(--mono); font-size: 11px; color: var(--dim); }
@@ -259,8 +261,8 @@ label {
 .bg-amber { background: var(--amber); }
 .bg-rose { background: var(--rose); }
 
-.slo-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 110px; }
-.slo-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.slo-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 138px; }
+.slo-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; white-space: nowrap; }
 .slo-track { width: 100%; height: 5px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
 .slo-fill { height: 100%; border-radius: 99px; }
 
