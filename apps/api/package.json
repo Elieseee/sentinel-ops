@@ -1,0 +1,14 @@
+{
+  "name": "@sentinel-ops/api",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "./dist/server.js",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "@sentinel-ops/shared": "*"
+  }
+}
