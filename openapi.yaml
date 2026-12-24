@@ -1,0 +1,131 @@
+openapi: 3.1.0
+info:
+  title: SentinelOps API
+  version: 1.0.0
+  description: Self-hosted uptime monitoring, incident management, SSE streaming, and HMAC-SHA256 webhook platform.
+servers:
+  - url: http://localhost:4000
+    description: Local or Docker instance
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+paths:
+  /api/health:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: Service operational
+  /api/auth/register:
+    post:
+      summary: Register a new account and issue HS256 JWT
+      responses:
+        "201":
+          description: Account created
+        "409":
+          description: Email already registered
+  /api/auth/login:
+    post:
+      summary: Authenticate user with email and password
+      responses:
+        "200":
+          description: Authenticated with JWT
+        "401":
+          description: Invalid credentials
+  /api/auth/me:
+    get:
+      summary: Return current authenticated user profile
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: User profile
+  /api/overview:
+    get:
+      summary: Aggregated global uptime, p95 latency, monitor stats, and recent incidents
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Dashboard overview
+  /api/monitors:
+    get:
+      summary: List monitors with uptime and latency statistics
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: List of monitors
+    post:
+      summary: Create a new HTTP monitor
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201":
+          description: Monitor created
+  /api/monitors/{id}:
+    patch:
+      summary: Update monitor configuration or pause/resume
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Monitor updated
+    delete:
+      summary: Delete a monitor and its check history
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Monitor deleted
+  /api/monitors/{id}/probe:
+    post:
+      summary: Execute an immediate HTTP probe and update incident lifecycle
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Probe result
+  /api/incidents:
+    get:
+      summary: List incidents (optional status filter)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Incident list
+  /api/incidents/{id}:
+    patch:
+      summary: Acknowledge or resolve an incident
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Incident updated
+  /api/webhooks:
+    get:
+      summary: List configured signed webhook targets
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Webhook list
+    post:
+      summary: Register a new HMAC-SHA256 webhook target
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201":
+          description: Webhook created
+  /api/webhooks/{id}:
+    delete:
+      summary: Remove a webhook target
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Webhook deleted
+  /api/stream:
+    get:
+      summary: Server-Sent Events stream for real-time probe & incident updates
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: text/event-stream

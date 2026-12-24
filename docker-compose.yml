@@ -1,0 +1,19 @@
+services:
+  sentinel-ops:
+    build: .
+    container_name: sentinel-ops
+    ports:
+      - "4000:4000"
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      DB_PATH: /data/sentinel.db
+      JWT_SECRET: change-this-in-production-to-a-long-random-secret
+      SEED_DEMO: "true"
+      PROBE_INTERVAL_MS: "30000"
+    volumes:
+      - sentinel_data:/data
+    restart: unless-stopped
+
+volumes:
+  sentinel_data:
