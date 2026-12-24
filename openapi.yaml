@@ -1,131 +1,243 @@
 openapi: 3.1.0
 info:
   title: SentinelOps API
-  version: 1.0.0
-  description: Self-hosted uptime monitoring, incident management, SSE streaming, and HMAC-SHA256 webhook platform.
+  version: 2.0.0
+  description: >
+    Self-hosted uptime monitoring, multi-protocol probing (HTTP/TCP/DNS/TLS),
+    SLO error budget tracking, incident lifecycle with Markdown post-mortems,
+    persistent HMAC-SHA256 webhook DLQ, public status pages, RBAC & scoped API keys.
 servers:
   - url: http://localhost:4000
-    description: Local or Docker instance
-components:
-  securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
-  schemas:
-    Error:
-      type: object
-      properties:
-        error:
-          type: string
+security:
+  - BearerAuth: []
+  - ApiKeyAuth: []
 paths:
   /api/health:
     get:
-      summary: Health check
+      security: []
+      summary: Liveness & schema version check
       responses:
-        "200":
-          description: Service operational
+        "200": { description: Service healthy }
+  /api/ready:
+    get:
+      security: []
+      summary: Readiness probe including SSE client count
+      responses:
+        "200": { description: Service ready }
+  /metrics:
+    get:
+      security: []
+      summary: Prometheus exposition format metrics
+      responses:
+        "200": { description: Prometheus plain-text metrics }
   /api/auth/register:
     post:
-      summary: Register a new account and issue HS256 JWT
+      security: []
+      summary: Register account (scrypt password hash + HS256 JWT)
       responses:
-        "201":
-          description: Account created
-        "409":
-          description: Email already registered
+        "201": { description: Registered }
+        "409": { description: Email already registered }
   /api/auth/login:
     post:
-      summary: Authenticate user with email and password
+      security: []
+      summary: Authenticate and receive HS256 JWT
       responses:
-        "200":
-          description: Authenticated with JWT
-        "401":
-          description: Invalid credentials
+        "200": { description: Authenticated }
+        "401": { description: Invalid credentials }
+  /api/auth/logout:
+    post:
+      summary: Revoke current JWT jti
+      responses:
+        "200": { description: Revoked }
   /api/auth/me:
     get:
-      summary: Return current authenticated user profile
-      security: [{ bearerAuth: [] }]
+      summary: Current authenticated principal and scopes
       responses:
-        "200":
-          description: User profile
+        "200": { description: Current user }
   /api/overview:
     get:
-      summary: Aggregated global uptime, p95 latency, monitor stats, and recent incidents
-      security: [{ bearerAuth: [] }]
+      summary: Fleet KPIs, SLO health, latency percentiles, and DLQ summary
       responses:
-        "200":
-          description: Dashboard overview
-  /api/monitors:
-    get:
-      summary: List monitors with uptime and latency statistics
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200":
-          description: List of monitors
-    post:
-      summary: Create a new HTTP monitor
-      security: [{ bearerAuth: [] }]
-      responses:
-        "201":
-          description: Monitor created
-  /api/monitors/{id}:
-    patch:
-      summary: Update monitor configuration or pause/resume
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200":
-          description: Monitor updated
-    delete:
-      summary: Delete a monitor and its check history
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200":
-          description: Monitor deleted
-  /api/monitors/{id}/probe:
-    post:
-      summary: Execute an immediate HTTP probe and update incident lifecycle
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200":
-          description: Probe result
-  /api/incidents:
-    get:
-      summary: List incidents (optional status filter)
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200":
-          description: Incident list
-  /api/incidents/{id}:
-    patch:
-      summary: Acknowledge or resolve an incident
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200":
-          description: Incident updated
-  /api/webhooks:
-    get:
-      summary: List configured signed webhook targets
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200":
-          description: Webhook list
-    post:
-      summary: Register a new HMAC-SHA256 webhook target
-      security: [{ bearerAuth: [] }]
-      responses:
-        "201":
-          description: Webhook created
-  /api/webhooks/{id}:
-    delete:
-      summary: Remove a webhook target
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200":
-          description: Webhook deleted
+        "200": { description: Overview snapshot }
   /api/stream:
     get:
-      summary: Server-Sent Events stream for real-time probe & incident updates
-      security: [{ bearerAuth: [] }]
+      summary: Real-time Server-Sent Events stream
       responses:
-        "200":
-          description: text/event-stream
+        "200": { description: text/event-stream }
+  /api/monitors:
+    get:
+      summary: List monitors with rolling latency and SLO stats
+      responses:
+        "200": { description: Monitor list }
+    post:
+      summary: Create HTTP/TCP/DNS/TLS monitor with assertions and hysteresis
+      responses:
+        "201": { description: Created }
+  /api/monitors/{id}:
+    get:
+      summary: Get enriched monitor detail
+      responses:
+        "200": { description: Monitor detail }
+    patch:
+      summary: Update monitor configuration or pause/resume
+      responses:
+        "200": { description: Updated }
+    delete:
+      summary: Delete monitor
+      responses:
+        "200": { description: Deleted }
+  /api/monitors/{id}/probe:
+    post:
+      summary: Trigger immediate probe execution
+      responses:
+        "200": { description: Probe outcome }
+  /api/monitors/{id}/checks:
+    get:
+      summary: List historical check records
+      responses:
+        "200": { description: Check history }
+  /api/monitors/{id}/slo:
+    get:
+      summary: Compute SLO error budget and burn rate
+      responses:
+        "200": { description: SLO snapshot }
+  /api/apply:
+    post:
+      summary: Declarative Monitoring-as-Code manifest plan/apply
+      responses:
+        "200": { description: Diff plan and apply summary }
+  /api/incidents:
+    get:
+      summary: List incidents filtered by status and severity
+      responses:
+        "200": { description: Incident list }
+  /api/incidents/{id}:
+    get:
+      summary: Get incident detail with chronological timeline
+      responses:
+        "200": { description: Incident detail }
+    patch:
+      summary: Acknowledge, resolve, or assign incident
+      responses:
+        "200": { description: Updated }
+  /api/incidents/{id}/notes:
+    get:
+      summary: List incident timeline events
+      responses:
+        "200": { description: Timeline events }
+    post:
+      summary: Add responder note to incident timeline
+      responses:
+        "201": { description: Note added }
+  /api/incidents/{id}/postmortem:
+    post:
+      summary: Generate and store structured Markdown post-mortem
+      responses:
+        "200": { description: Post-mortem report }
+  /api/webhooks:
+    get:
+      summary: List registered webhook endpoints
+      responses:
+        "200": { description: Webhook list }
+    post:
+      summary: Register HMAC-SHA256 webhook endpoint
+      responses:
+        "201": { description: Created }
+  /api/webhooks/{id}:
+    delete:
+      summary: Delete webhook endpoint
+      responses:
+        "200": { description: Deleted }
+  /api/webhooks/{id}/test:
+    post:
+      summary: Enqueue and dispatch test webhook delivery
+      responses:
+        "200": { description: Delivery result }
+  /api/webhooks/deliveries:
+    get:
+      summary: List persistent webhook deliveries and DLQ items
+      responses:
+        "200": { description: Delivery list }
+  /api/webhooks/deliveries/{id}/replay:
+    post:
+      summary: Replay a retrying or dead-letter webhook delivery
+      responses:
+        "200": { description: Replayed }
+  /api/maintenance:
+    get:
+      summary: List maintenance windows
+      responses:
+        "200": { description: Maintenance list }
+    post:
+      summary: Create maintenance window suppressing alerts
+      responses:
+        "201": { description: Created }
+  /api/maintenance/{id}:
+    delete:
+      summary: Delete maintenance window
+      responses:
+        "200": { description: Deleted }
+  /api/escalations:
+    get:
+      summary: List escalation policies
+      responses:
+        "200": { description: Policy list }
+    post:
+      summary: Create escalation policy
+      responses:
+        "201": { description: Created }
+  /api/escalations/{id}:
+    delete:
+      summary: Delete escalation policy
+      responses:
+        "200": { description: Deleted }
+  /api/status-pages:
+    get:
+      summary: List status pages
+      responses:
+        "200": { description: Status page list }
+    post:
+      summary: Create public status page
+      responses:
+        "201": { description: Created }
+  /api/status-pages/{id}:
+    delete:
+      summary: Delete status page
+      responses:
+        "200": { description: Deleted }
+  /api/public/status/{slug}:
+    get:
+      security: []
+      summary: Public unauthenticated status page snapshot with 90-day uptime buckets
+      responses:
+        "200": { description: Public status snapshot }
+        "404": { description: Not found }
+  /api/keys:
+    get:
+      summary: List scoped API keys (prefix and scopes only)
+      responses:
+        "200": { description: API keys }
+    post:
+      summary: Create SHA-256 hashed scoped API key (plaintext shown once)
+      responses:
+        "201": { description: Created }
+  /api/keys/{id}:
+    delete:
+      summary: Revoke scoped API key
+      responses:
+        "200": { description: Revoked }
+  /api/audit:
+    get:
+      summary: Query immutable audit log entries
+      responses:
+        "200": { description: Audit log entries }
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key

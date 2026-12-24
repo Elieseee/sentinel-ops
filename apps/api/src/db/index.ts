@@ -6,6 +6,7 @@ import {
   computeConsecutiveFailures,
   deriveMonitorStatus,
   percentile,
+  type CheckRecord,
   type DashboardOverview,
   type Monitor,
   type MonitorWithStats,
@@ -60,8 +61,7 @@ export class SentinelDb {
     return getSchemaVersion(this.conn.raw);
   }
 
-  enrichMonitor(monitor: Monitor): MonitorWithStats {
-    const recentChecks = this.checks.listByMonitor(monitor.id, 60);
+  enrichMonitorWithChecks(monitor: Monitor, recentChecks: CheckRecord[]): MonitorWithStats {
     const latencies = recentChecks.map((c) => c.latencyMs);
     const avgLatencyMs =
       latencies.length > 0
@@ -83,8 +83,16 @@ export class SentinelDb {
     };
   }
 
+  enrichMonitor(monitor: Monitor): MonitorWithStats {
+    return this.enrichMonitorWithChecks(monitor, this.checks.listByMonitor(monitor.id, 60));
+  }
+
   listMonitorsWithStats(userId: string): MonitorWithStats[] {
-    return this.monitors.listByUser(userId).map((m) => this.enrichMonitor(m));
+    // Embedded SQLite has zero network RTT, so per-monitor LIMIT queries hitting
+    // idx_checks_monitor_time outperform a full-partition ROW_NUMBER() sort.
+    return this.monitors
+      .listByUser(userId)
+      .map((m) => this.enrichMonitorWithChecks(m, this.checks.listByMonitor(m.id, 60)));
   }
 
   getOverview(userId: string): DashboardOverview {

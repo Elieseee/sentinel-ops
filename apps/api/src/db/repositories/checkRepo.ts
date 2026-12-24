@@ -107,6 +107,28 @@ export class CheckRepo {
     return rows.map(mapCheck);
   }
 
+  listRecentForMonitors(monitorIds: readonly string[], perMonitorLimit = 60): Map<string, CheckRecord[]> {
+    const map = new Map<string, CheckRecord[]>();
+    if (monitorIds.length === 0) return map;
+    for (const id of monitorIds) map.set(id, []);
+    const placeholders = monitorIds.map(() => "?").join(", ");
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM (
+           SELECT *, ROW_NUMBER() OVER (PARTITION BY monitor_id ORDER BY checked_at DESC) AS rn
+           FROM checks
+           WHERE monitor_id IN (${placeholders})
+         ) WHERE rn <= ?
+         ORDER BY monitor_id, checked_at DESC`,
+      )
+      .all(...monitorIds, perMonitorLimit) as unknown as CheckRow[];
+    for (const row of rows) {
+      const bucket = map.get(row.monitor_id);
+      if (bucket) bucket.push(mapCheck(row));
+    }
+    return map;
+  }
+
   listSince(monitorId: string, isoStart: string, limit = 5000): CheckRecord[] {
     const rows = this.db
       .prepare(

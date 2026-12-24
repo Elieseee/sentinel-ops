@@ -12,16 +12,21 @@ export interface AppConfig {
   seedDemo: boolean;
 }
 
+function numEnv(override: number | undefined, envVal: string | undefined, fallback: number): number {
+  if (override !== undefined) return override;
+  const parsed = Number(envVal);
+  return envVal !== undefined && Number.isFinite(parsed) ? parsed : fallback;
+}
+
 export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   return {
-    port: overrides.port ?? Number(process.env.PORT ?? 4000),
+    port: numEnv(overrides.port, process.env.PORT, 4000),
     dbPath: overrides.dbPath ?? process.env.DB_PATH ?? "./data/sentinel.db",
-    jwtSecret:
-      overrides.jwtSecret ?? process.env.JWT_SECRET ?? randomBytes(32).toString("hex"),
+    jwtSecret: overrides.jwtSecret ?? process.env.JWT_SECRET ?? randomBytes(32).toString("hex"),
     corsOrigin: overrides.corsOrigin ?? process.env.CORS_ORIGIN ?? "*",
-    probeIntervalMs: overrides.probeIntervalMs ?? Number(process.env.PROBE_INTERVAL_MS ?? 30000),
-    webhookIntervalMs: overrides.webhookIntervalMs ?? Number(process.env.WEBHOOK_INTERVAL_MS ?? 5000),
-    rateLimitPerMin: overrides.rateLimitPerMin ?? Number(process.env.RATE_LIMIT_PER_MIN ?? 300),
+    probeIntervalMs: numEnv(overrides.probeIntervalMs, process.env.PROBE_INTERVAL_MS, 30000),
+    webhookIntervalMs: numEnv(overrides.webhookIntervalMs, process.env.WEBHOOK_INTERVAL_MS, 5000),
+    rateLimitPerMin: numEnv(overrides.rateLimitPerMin, process.env.RATE_LIMIT_PER_MIN, 300),
     staticDir:
       overrides.staticDir !== undefined ? overrides.staticDir : (process.env.STATIC_DIR ?? null),
     seedDemo: overrides.seedDemo ?? process.env.SEED_DEMO === "true",

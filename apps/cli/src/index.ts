@@ -36,6 +36,28 @@ export interface CliIo {
   fetchImpl?: typeof fetch;
 }
 
+async function dispatchRemoteCommand(
+  cmd: string,
+  args: ReturnType<typeof parseArgs>,
+  client: SentinelClient,
+  filePath: string,
+  asJson: boolean,
+  out: (line: string) => void,
+): Promise<number> {
+  if (cmd === "plan") {
+    return runApplyCommand(client, filePath, { dryRun: true, prune: hasFlag(args, "prune"), asJson }, out);
+  }
+  if (cmd === "apply") {
+    return runApplyCommand(client, filePath, { dryRun: hasFlag(args, "dry-run"), prune: hasFlag(args, "prune"), asJson }, out);
+  }
+  if (cmd === "status") return runStatusCommand(client, asJson, out);
+  if (cmd === "probe") return runProbeCommand(client, args.positionals[1], asJson, out);
+  if (cmd === "incidents") return runIncidentsCommand(client, args.positionals[1] ?? "list", args.positionals[2], asJson, out);
+  if (cmd === "webhooks") return runWebhooksCommand(client, args.positionals[1] ?? "list", args.positionals[2], asJson, out);
+  out(`Unknown command '${cmd}'. Run 'sentinel --help' for usage.`);
+  return 1;
+}
+
 export async function runCli(argv: readonly string[], io: CliIo = { stdout: (l) => console.log(l) }): Promise<number> {
   const args = parseArgs(argv);
   if (hasFlag(args, "version")) {
@@ -72,18 +94,7 @@ export async function runCli(argv: readonly string[], io: CliIo = { stdout: (l) 
   });
 
   try {
-    if (cmd === "plan") {
-      return await runApplyCommand(client, filePath, { dryRun: true, prune: hasFlag(args, "prune"), asJson }, io.stdout);
-    }
-    if (cmd === "apply") {
-      return await runApplyCommand(client, filePath, { dryRun: hasFlag(args, "dry-run"), prune: hasFlag(args, "prune"), asJson }, io.stdout);
-    }
-    if (cmd === "status") return await runStatusCommand(client, asJson, io.stdout);
-    if (cmd === "probe") return await runProbeCommand(client, args.positionals[1], asJson, io.stdout);
-    if (cmd === "incidents") return await runIncidentsCommand(client, args.positionals[1] ?? "list", args.positionals[2], asJson, io.stdout);
-    if (cmd === "webhooks") return await runWebhooksCommand(client, args.positionals[1] ?? "list", args.positionals[2], asJson, io.stdout);
-    io.stdout(`Unknown command '${cmd}'. Run 'sentinel --help' for usage.`);
-    return 1;
+    return await dispatchRemoteCommand(cmd, args, client, filePath, asJson, io.stdout);
   } catch (err) {
     io.stdout(`Error: ${err instanceof Error ? err.message : String(err)}`);
     return 1;

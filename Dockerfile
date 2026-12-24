@@ -3,12 +3,16 @@ WORKDIR /app
 
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/shared/package.json packages/shared/
+COPY packages/sdk/package.json packages/sdk/
 COPY apps/api/package.json apps/api/
+COPY apps/cli/package.json apps/cli/
 COPY apps/web/package.json apps/web/
 RUN npm ci
 
 COPY packages/shared packages/shared
+COPY packages/sdk packages/sdk
 COPY apps/api apps/api
+COPY apps/cli apps/cli
 COPY apps/web apps/web
 
 ENV VITE_BASE=/
@@ -25,8 +29,12 @@ ENV STATIC_DIR=/app/public
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/packages/shared/package.json ./packages/shared/package.json
 COPY --from=builder /app/packages/shared/dist ./packages/shared/dist
+COPY --from=builder /app/packages/sdk/package.json ./packages/sdk/package.json
+COPY --from=builder /app/packages/sdk/dist ./packages/sdk/dist
 COPY --from=builder /app/apps/api/package.json ./apps/api/package.json
 COPY --from=builder /app/apps/api/dist ./apps/api/dist
+COPY --from=builder /app/apps/cli/package.json ./apps/cli/package.json
+COPY --from=builder /app/apps/cli/dist ./apps/cli/dist
 COPY --from=builder /app/apps/web/dist ./public
 
 RUN mkdir -p /data && chown -R node:node /app /data

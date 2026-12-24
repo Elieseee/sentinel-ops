@@ -44,12 +44,44 @@ function splitKeyValue(line: string): [string, string] | null {
   return [line.slice(0, idx).trim(), line.slice(idx + 1).trim()];
 }
 
+interface ParseState {
+  current: Record<string, unknown> | null;
+  currentListKey: string | null;
+}
+
+function handleNestedLine(trimmed: string, indent: number, state: ParseState): void {
+  const current = state.current;
+  if (!current) return;
+  if (trimmed.startsWith("- ") && state.currentListKey) {
+    const list = (current[state.currentListKey] as Array<Record<string, unknown>>) ?? [];
+    const item: Record<string, unknown> = {};
+    const kv = splitKeyValue(trimmed.slice(2));
+    if (kv) assignField(item, kv[0], kv[1]);
+    list.push(item);
+    current[state.currentListKey] = list;
+    return;
+  }
+  const kv = splitKeyValue(trimmed);
+  if (!kv) return;
+  if (kv[1] === "") {
+    state.currentListKey = kv[0];
+    current[kv[0]] = [];
+    return;
+  }
+  if (indent >= 6 && state.currentListKey && Array.isArray(current[state.currentListKey])) {
+    const list = current[state.currentListKey] as Array<Record<string, unknown>>;
+    if (list.length > 0) assignField(list[list.length - 1], kv[0], kv[1]);
+    return;
+  }
+  state.currentListKey = null;
+  assignField(current, kv[0], kv[1]);
+}
+
 export function parseSentinelYaml(source: string): Record<string, unknown> {
   const lines = source.replace(/\r\n/g, "\n").split("\n");
   const root: Record<string, unknown> = { monitors: [] };
   const monitors = root.monitors as Array<Record<string, unknown>>;
-  let current: Record<string, unknown> | null = null;
-  let currentListKey: string | null = null;
+  const state: ParseState = { current: null, currentListKey: null };
 
   for (const rawLine of lines) {
     const trimmed = rawLine.trim();
@@ -57,44 +89,19 @@ export function parseSentinelYaml(source: string): Record<string, unknown> {
     const indent = rawLine.length - rawLine.trimStart().length;
 
     if (indent === 0) {
-      current = null;
-      currentListKey = null;
+      state.current = null;
+      state.currentListKey = null;
       const kv = splitKeyValue(trimmed);
       if (kv && kv[0] !== "monitors") assignField(root, kv[0], kv[1]);
-      continue;
-    }
-
-    if (trimmed.startsWith("- ") && indent <= 4) {
-      current = {};
-      currentListKey = null;
-      monitors.push(current);
+    } else if (trimmed.startsWith("- ") && indent <= 4) {
+      const next: Record<string, unknown> = {};
+      monitors.push(next);
+      state.current = next;
+      state.currentListKey = null;
       const kv = splitKeyValue(trimmed.slice(2));
-      if (kv) assignField(current, kv[0], kv[1]);
-      continue;
-    }
-
-    if (!current) continue;
-    if (trimmed.startsWith("- ") && currentListKey) {
-      const list = (current[currentListKey] as Array<Record<string, unknown>>) ?? [];
-      const item: Record<string, unknown> = {};
-      const kv = splitKeyValue(trimmed.slice(2));
-      if (kv) assignField(item, kv[0], kv[1]);
-      list.push(item);
-      current[currentListKey] = list;
-      continue;
-    }
-
-    const kv = splitKeyValue(trimmed);
-    if (!kv) continue;
-    if (kv[1] === "") {
-      currentListKey = kv[0];
-      current[currentListKey] = [];
-    } else if (indent >= 6 && currentListKey && Array.isArray(current[currentListKey])) {
-      const list = current[currentListKey] as Array<Record<string, unknown>>;
-      if (list.length > 0) assignField(list[list.length - 1], kv[0], kv[1]);
+      if (kv) assignField(next, kv[0], kv[1]);
     } else {
-      currentListKey = null;
-      assignField(current, kv[0], kv[1]);
+      handleNestedLine(trimmed, indent, state);
     }
   }
   return root;
@@ -117,29 +124,28 @@ export function stringifySentinelYaml(manifest: ManifestSpec): string {
   return out.join("\n") + "\n";
 }
 
+const SCALAR_DIFF_KEYS = [
+  "protocol",
+  "target",
+  "intervalSec",
+  "timeoutMs",
+  "expectedStatus",
+  "failureThreshold",
+  "sloTargetPct",
+  "region",
+] as const;
+
 function diffMonitorSpec(desired: ManifestMonitorSpec, existing: Monitor): string[] {
   const changes: string[] = [];
-  if (desired.protocol !== existing.protocol) changes.push("protocol");
-  if (desired.target !== existing.target) changes.push("target");
-  if (desired.intervalSec !== undefined && desired.intervalSec !== existing.intervalSec) {
-    changes.push("intervalSec");
+  for (const key of SCALAR_DIFF_KEYS) {
+    const nextVal = desired[key];
+    if (nextVal !== undefined && nextVal !== existing[key]) changes.push(key);
   }
-  if (desired.timeoutMs !== undefined && desired.timeoutMs !== existing.timeoutMs) {
-    changes.push("timeoutMs");
+  if (desired.tags !== undefined) {
+    const desiredTags = desired.tags.slice().sort().join(",");
+    const existingTags = existing.tags.slice().sort().join(",");
+    if (desiredTags !== existingTags) changes.push("tags");
   }
-  if (desired.expectedStatus !== undefined && desired.expectedStatus !== existing.expectedStatus) {
-    changes.push("expectedStatus");
-  }
-  if (desired.failureThreshold !== undefined && desired.failureThreshold !== existing.failureThreshold) {
-    changes.push("failureThreshold");
-  }
-  if (desired.sloTargetPct !== undefined && desired.sloTargetPct !== existing.sloTargetPct) {
-    changes.push("sloTargetPct");
-  }
-  if (desired.region !== undefined && desired.region !== existing.region) changes.push("region");
-  const desiredTags = (desired.tags ?? []).slice().sort().join(",");
-  const existingTags = existing.tags.slice().sort().join(",");
-  if (desired.tags !== undefined && desiredTags !== existingTags) changes.push("tags");
   return changes;
 }
 
