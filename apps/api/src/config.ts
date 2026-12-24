@@ -6,6 +6,8 @@ export interface AppConfig {
   jwtSecret: string;
   corsOrigin: string;
   probeIntervalMs: number;
+  webhookIntervalMs: number;
+  rateLimitPerMin: number;
   staticDir: string | null;
   seedDemo: boolean;
 }
@@ -18,7 +20,10 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
       overrides.jwtSecret ?? process.env.JWT_SECRET ?? randomBytes(32).toString("hex"),
     corsOrigin: overrides.corsOrigin ?? process.env.CORS_ORIGIN ?? "*",
     probeIntervalMs: overrides.probeIntervalMs ?? Number(process.env.PROBE_INTERVAL_MS ?? 30000),
-    staticDir: overrides.staticDir !== undefined ? overrides.staticDir : (process.env.STATIC_DIR ?? null),
+    webhookIntervalMs: overrides.webhookIntervalMs ?? Number(process.env.WEBHOOK_INTERVAL_MS ?? 5000),
+    rateLimitPerMin: overrides.rateLimitPerMin ?? Number(process.env.RATE_LIMIT_PER_MIN ?? 300),
+    staticDir:
+      overrides.staticDir !== undefined ? overrides.staticDir : (process.env.STATIC_DIR ?? null),
     seedDemo: overrides.seedDemo ?? process.env.SEED_DEMO === "true",
   };
 }

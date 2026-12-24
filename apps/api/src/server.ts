@@ -1,20 +1,15 @@
 import { createApp } from "./app.js";
-import { executeMonitorCheck } from "./prober.js";
 
 const app = createApp();
 const port = await app.start();
-console.log(`SentinelOps API listening on http://localhost:${port}`);
+app.logger.info("server_started", { port, schemaVersion: app.db.schemaVersion() });
 
-// Background monitoring scheduler
-const interval = setInterval(() => {
-  const monitors = app.db.listAllEnabledMonitors();
-  for (const monitor of monitors) {
-    void executeMonitorCheck(app.db, app.sse, monitor);
-  }
-}, app.config.probeIntervalMs);
+app.scheduler.start(2000);
+app.webhookWorker.start(app.config.webhookIntervalMs);
+app.escalationWorker.start(15_000);
 
 function shutdown(): void {
-  clearInterval(interval);
+  app.logger.info("server_stopping");
   void app.close().then(() => process.exit(0));
 }
 

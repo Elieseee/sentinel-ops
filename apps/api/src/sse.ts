@@ -40,6 +40,14 @@ export class SseBroker {
     }
   }
 
+  clientCount(): number {
+    let total = 0;
+    for (const bucket of this.clients.values()) {
+      total += bucket.size;
+    }
+    return total;
+  }
+
   closeAll(): void {
     for (const bucket of this.clients.values()) {
       for (const res of bucket) {
